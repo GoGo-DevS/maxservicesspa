@@ -1,6 +1,6 @@
 {% autoescape off %}Hola {{ nombre }}:
 
-Ya tienes acceso al panel de cotizaciones de Max Services. Ahí aparecen las solicitudes que llegan a contacto@maxservicesspa.cl, las de la web y las de correo.
+{% if solo_obras %}Ya tienes acceso a Obras en el panel de Max Services: estados de pago, libros de asistencia y documentos de los trabajadores que vencen.{% else %}Ya tienes acceso al panel de cotizaciones de Max Services. Ahí aparecen las solicitudes que llegan a contacto@maxservicesspa.cl, las de la web y las de correo.{% if con_obras %} También ves Obras: estados de pago, libros de asistencia y documentos que vencen.{% endif %}{% endif %}
 
 Para elegir tu clave, abre este enlace (sirve una sola vez):
 {{ enlace }}

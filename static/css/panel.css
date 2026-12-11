@@ -280,3 +280,65 @@ textarea:focus-visible, select:focus-visible, .d-enlace:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .b-fila, .p-btn { transition: none; }
 }
+
+/* ---------------------------------------------------------------- secciones (Cotizaciones · Obras) */
+.p-secciones { display: flex; gap: 4px; margin-right: auto; margin-left: 8px; }
+.p-secciones a {
+  display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 9px;
+  color: var(--texto-suave); font-weight: 700; font-size: 13px; text-decoration: none;
+}
+.p-secciones a:hover { color: var(--azul-900); background: var(--fondo); }
+.p-secciones a[aria-current="page"] { color: var(--azul-900); background: #e7edf3; }
+
+/* ---------------------------------------------------------------- obras (11-12-2026) */
+.o-acciones-cab { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.o-bloque { margin-bottom: 26px; }
+.o-bloque > h2, .o-titulo-mes h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--azul-900); margin-bottom: 10px; }
+.o-titulo-mes { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.o-titulo-mes h2 { margin-bottom: 0; }
+.o-meses { display: flex; gap: 4px; }
+.o-meses .p-btn { min-width: 36px; padding: 0; font-size: 18px; }
+.o-resumen { margin: 4px 0 10px; color: var(--texto-suave); font-size: 13px; font-weight: 700; }
+.o-fila { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 12px; padding: 14px 16px; }
+.o-enlace { color: var(--azul-900); text-decoration: none; }
+.o-titulo { font-weight: 800; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.o-fila .b-espera { white-space: nowrap; }
+.o-fila .b-linea1 { align-items: center; }
+.o-fila .b-linea1 .b-etiqueta { flex: none; }
+.o-mas summary { display: inline-block; margin-top: 6px; color: var(--azul-700); font-size: 13px; font-weight: 700; cursor: pointer; }
+.o-mas .o-cambiar { margin-top: 6px; }
+.o-enlace:hover { color: var(--azul-700); text-decoration: underline; }
+.o-nota { display: block; margin-top: 4px; color: var(--texto); font-size: 13px; overflow-wrap: anywhere; }
+.o-cambiar { display: flex; gap: 8px; margin-top: 10px; }
+.o-cambiar select {
+  flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 0 10px;
+  border: 1px solid var(--borde-fuerte); border-radius: 10px; background: var(--superficie); color: var(--texto);
+}
+.o-cambiar .p-btn { min-height: 40px; flex: none; }
+.o-h1 { font-size: 22px; color: var(--azul-900); margin-bottom: 4px; overflow-wrap: anywhere; }
+.o-texto { margin: 10px 0 0; font-size: 14px; }
+.o-lista-simple { list-style: none; margin: 8px 0 0; padding: 0; }
+.o-lista-simple li { display: flex; gap: 12px; padding: 10px 0; }
+.o-lista-simple li + li { border-top: 1px solid var(--borde); }
+.o-form { display: grid; gap: 14px; margin-top: 14px; }
+.o-campo { display: grid; gap: 4px; }
+.o-campo label { font-weight: 700; font-size: 14px; }
+.o-campo input:not([type="checkbox"]), .o-campo select, .o-campo textarea {
+  width: 100%; min-height: 42px; padding: 8px 12px;
+  border: 1px solid var(--borde-fuerte); border-radius: 10px; background: var(--superficie); color: var(--texto);
+}
+.o-campo small { color: var(--texto-suave); font-size: 12px; }
+.o-campo-check { display: flex; align-items: center; gap: 8px; }
+.o-campo ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.o-campo ul label { font-weight: 600; }
+.o-form .p-btn { justify-self: start; min-width: 140px; }
+.ep-falta_hhrr, .libro-pendiente { background: var(--rojo-50); border-color: #f3c3c5; color: #9b1117; }
+.ep-por_enviar, .libro-correccion { background: var(--ambar-50); border-color: #f2d3a3; color: #8a4b00; }
+.ep-enviado, .libro-enviado { background: var(--azul-50); border-color: #bcdcf5; color: var(--azul-700); }
+.ep-trabado { background: var(--rojo); border-color: var(--rojo); color: #fff; }
+.ep-pagado, .libro-aprobado { background: var(--verde-50); border-color: #bfe3d3; color: var(--verde); }
+.libro-no_aplica { background: #eef1f5; border-color: #d3dae3; color: #75818d; }
+@media (max-width: 520px) {
+  .p-secciones { margin-left: 0; }
+  .p-marca small { display: none; }
+}

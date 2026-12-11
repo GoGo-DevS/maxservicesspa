@@ -1,0 +1,37 @@
+{% extends "obras/base.html" %}
+{% block titulo_obras %}Trabajadores{% endblock %}
+{% block contenido %}
+<a class="p-volver" href="{% url 'obras:tablero' %}">
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+  Obras
+</a>
+<header class="b-cabecera">
+  <div>
+    <h1>Trabajadores</h1>
+    <p class="b-sub">Cuándo vence lo que traba la entrada a obra: AFP, salud, antecedentes y examen de altura.</p>
+  </div>
+  <a class="p-btn p-btn-primario" href="{% url 'obras:trabajador_nuevo' %}">Nuevo</a>
+</header>
+{% if filas %}
+<ul class="b-lista">
+  {% for f in filas %}
+  <li>
+    <a class="b-fila" href="{% url 'obras:trabajador_editar' f.t.pk %}">
+      <span class="b-punto nivel-{{ f.nivel }}" aria-hidden="true"></span>
+      <span class="b-cuerpo">
+        <span class="b-linea1"><strong class="b-titulo">{{ f.t }}</strong>{% if f.t.cargo %}<span class="b-hace">{{ f.t.cargo }}</span>{% endif %}</span>
+        <span class="b-meta">
+          {% for o in f.t.obras.all %}<span class="b-etiqueta">{{ o }}</span>{% empty %}<span>Sin obra asignada</span>{% endfor %}
+        </span>
+        <span class="b-meta">
+          {% for d in f.docs %}<span class="txt-{{ d.nivel }}">{{ d.doc.get_tipo_display }}: {{ d.texto|lower }}</span>{% empty %}<span>Sin fechas de documentos</span>{% endfor %}
+        </span>
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="b-vacio"><strong>Sin trabajadores</strong>Agrega el primero con el botón Nuevo.</div>
+{% endif %}
+{% endblock %}

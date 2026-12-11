@@ -1,0 +1,27 @@
+{% extends "obras/base.html" %}
+{% block titulo_obras %}{{ titulo }}{% endblock %}
+{% block contenido %}
+<a class="p-volver" href="{{ volver }}">
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+  Volver
+</a>
+<section class="p-tarjeta">
+  <h1 class="o-h1">{{ titulo }}</h1>
+  <form method="post" class="o-form" novalidate>{% csrf_token %}
+    {% if form.non_field_errors %}<div class="p-errores">{{ form.non_field_errors }}</div>{% endif %}
+    {% for campo in form %}
+    <div class="o-campo{% if campo.field.widget.input_type == 'checkbox' %} o-campo-check{% endif %}">
+      {% if campo.field.widget.input_type == 'checkbox' %}
+        {{ campo }} <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+      {% else %}
+        <label for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+        {{ campo }}
+      {% endif %}
+      {% if campo.help_text %}<small>{{ campo.help_text }}</small>{% endif %}
+      {% if campo.errors %}<small class="txt-rojo">{{ campo.errors|join:" " }}</small>{% endif %}
+    </div>
+    {% endfor %}
+    <button class="p-btn p-btn-primario" type="submit">Guardar</button>
+  </form>
+</section>
+{% endblock %}

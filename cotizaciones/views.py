@@ -21,7 +21,7 @@ from django.views.decorators.http import require_POST
 
 from . import avisos, correo
 from .models import Evento, Mensaje, Sincronizacion, Solicitud
-from .permisos import panel_requerido, responde, sin_indexar
+from .permisos import panel_requerido, puede_ver, responde, sin_indexar
 from .sincronizar import sincronizar
 from .vigencia import desde as desde_corte, vigentes
 
@@ -450,6 +450,11 @@ class Entrar(auth_views.LoginView):
         return sin_indexar(super().form_invalid(form))
 
     def get_default_redirect_url(self):
+        from obras.permisos import puede_ver_obras  # obras importa de aqui: import tardio
+
+        user = self.request.user
+        if not puede_ver(user) and puede_ver_obras(user):
+            return reverse("obras:tablero")
         return reverse("cotizaciones:bandeja")
 
     def get(self, request, *args, **kwargs):

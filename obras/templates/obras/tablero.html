@@ -1,0 +1,123 @@
+{% extends "obras/base.html" %}
+{% block contenido %}
+<header class="b-cabecera">
+  <div>
+    <h1>Obras</h1>
+    <p class="b-sub">Estados de pago, libros de asistencia y documentos que vencen. Hoy es {{ hoy|date:"l j \d\e F" }}.</p>
+  </div>
+  <div class="o-acciones-cab">
+    <a class="p-btn p-btn-claro" href="{% url 'obras:trabajadores' %}">Trabajadores</a>
+    <a class="p-btn p-btn-primario" href="{% url 'obras:obra_nueva' %}">Nueva obra</a>
+  </div>
+</header>
+
+{% if sin_obras %}
+<div class="b-vacio">
+  <strong>Todavía no hay obras</strong>
+  Crea la primera con el botón Nueva obra.
+</div>
+{% endif %}
+
+{% if ep_rojos or docs_vencidos %}
+<div class="b-alerta" role="status">
+  <span class="b-punto nivel-rojo" aria-hidden="true"></span>
+  <span>
+    {% if ep_rojos %}{{ ep_rojos }} estado{{ ep_rojos|pluralize }} de pago atrasado{{ ep_rojos|pluralize }} o trabado{{ ep_rojos|pluralize }}{% endif %}{% if ep_rojos and docs_vencidos %} · {% endif %}{% if docs_vencidos %}{{ docs_vencidos }} documento{{ docs_vencidos|pluralize }} vencido{{ docs_vencidos|pluralize }}{% endif %}
+  </span>
+</div>
+{% endif %}
+
+<section class="o-bloque" aria-labelledby="t-ep">
+  <h2 id="t-ep">Estados de pago abiertos <span class="b-cuenta">{{ filas_ep|length }}</span></h2>
+  {% if filas_ep %}
+  <ul class="b-lista">
+    {% for f in filas_ep %}
+    <li class="o-fila">
+      <span class="b-punto nivel-{{ f.nivel }}" aria-hidden="true"></span>
+      <div class="b-cuerpo">
+        <a class="o-titulo o-enlace" href="{% url 'obras:obra' f.ep.obra.pk %}">{{ f.ep.obra }} · EP {{ f.ep.numero }}</a>
+        <span class="b-meta">
+          <span class="b-espera nivel-{{ f.nivel }}">{{ f.texto }}</span>
+          {% if f.ep.envio_desde or f.ep.envio_hasta %}<span>Envío {% if f.ep.envio_desde %}{{ f.ep.envio_desde|date:"d-m" }}{% endif %}{% if f.ep.envio_desde and f.ep.envio_hasta %} al {% endif %}{% if f.ep.envio_hasta %}{{ f.ep.envio_hasta|date:"d-m" }}{% endif %}</span>{% endif %}
+          {% if f.ep.pago_previsto %}<span>Pago {{ f.ep.pago_previsto|date:"d-m" }}</span>{% endif %}
+        </span>
+        {% if f.ep.nota %}<span class="o-nota">{{ f.ep.nota }}</span>{% endif %}
+        <form class="o-cambiar" method="post" action="{% url 'obras:ep_estado' f.ep.pk %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label class="visually-hidden" for="ep-{{ f.ep.pk }}">Estado de {{ f.ep.obra }} EP {{ f.ep.numero }}</label>
+          <select id="ep-{{ f.ep.pk }}" name="estado">
+            {% for valor, nombre in estados_ep %}<option value="{{ valor }}"{% if valor == f.ep.estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+          </select>
+          <button class="p-btn p-btn-claro" type="submit">Guardar</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="b-vacio">No hay estados de pago abiertos.</p>
+  {% endif %}
+</section>
+
+<section class="o-bloque" aria-labelledby="t-libro">
+  <div class="o-titulo-mes">
+    <h2 id="t-libro">Libro de asistencia de {{ mes_txt }}</h2>
+    <nav class="o-meses" aria-label="Cambiar de mes">
+      <a class="p-btn p-btn-fantasma" href="?mes={{ mes_antes }}" aria-label="Mes anterior">‹</a>
+      <a class="p-btn p-btn-fantasma" href="?mes={{ mes_despues }}" aria-label="Mes siguiente">›</a>
+    </nav>
+  </div>
+  {% if filas_libro %}
+  <p class="o-resumen">{% if libros_faltan %}Faltan {{ libros_faltan }} de {{ filas_libro|length }} obras.{% else %}Están todos.{% endif %}</p>
+  <ul class="b-lista">
+    {% for f in filas_libro %}
+    <li class="o-fila">
+      <span class="b-punto {% if f.listo %}nivel-ok{% elif f.estado == 'pendiente' %}nivel-rojo{% else %}nivel-ambar{% endif %}" aria-hidden="true"></span>
+      <div class="b-cuerpo">
+        <span class="b-linea1">
+          <a class="o-titulo o-enlace" href="{% url 'obras:obra' f.obra.pk %}">{{ f.obra }}</a>
+          <span class="b-etiqueta libro-{{ f.estado }}">{{ f.estado_txt }}</span>
+        </span>
+        {% if f.libro.nota %}<span class="o-nota">{{ f.libro.nota }}</span>{% endif %}
+        {% if f.listo %}<details class="o-mas"><summary>Cambiar</summary>{% endif %}
+        <form class="o-cambiar" method="post" action="{% url 'obras:libro_estado' f.obra.pk anio mes %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <label class="visually-hidden" for="libro-{{ f.obra.pk }}">Libro de {{ f.obra }}</label>
+          <select id="libro-{{ f.obra.pk }}" name="estado">
+            {% for valor, nombre in estados_libro %}<option value="{{ valor }}"{% if valor == f.estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+          </select>
+          <button class="p-btn p-btn-claro" type="submit">Guardar</button>
+        </form>
+        {% if f.listo %}</details>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="b-vacio">Ninguna obra activa pide libro ese mes.</p>
+  {% endif %}
+</section>
+
+<section class="o-bloque" aria-labelledby="t-doc">
+  <h2 id="t-doc">Documentos que vencen en 30 días <span class="b-cuenta">{{ filas_doc|length }}</span></h2>
+  {% if filas_doc %}
+  <ul class="b-lista">
+    {% for f in filas_doc %}
+    <li class="o-fila">
+      <span class="b-punto nivel-{{ f.nivel }}" aria-hidden="true"></span>
+      <div class="b-cuerpo">
+        <a class="o-titulo o-enlace" href="{% url 'obras:trabajador_editar' f.doc.trabajador.pk %}">{{ f.doc.trabajador }}</a>
+        <span class="b-meta">
+          <span class="b-espera nivel-{{ f.nivel }}">{{ f.texto }}</span>
+          <span>{{ f.doc.get_tipo_display }}</span>
+          {% for o in f.doc.trabajador.obras.all %}<span class="b-etiqueta">{{ o }}</span>{% endfor %}
+        </span>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="b-vacio">Ningún documento vence en los próximos 30 días. Las fechas se cargan en <a href="{% url 'obras:trabajadores' %}">Trabajadores</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

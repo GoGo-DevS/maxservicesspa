@@ -1,0 +1,89 @@
+{% extends "obras/base.html" %}
+{% block titulo_obras %}{{ obra }}{% endblock %}
+{% block contenido %}
+<a class="p-volver" href="{% url 'obras:tablero' %}">
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+  Obras
+</a>
+
+<div class="d-grilla">
+  <section class="p-tarjeta">
+    <div class="o-titulo-mes">
+      <div>
+        <h1 class="o-h1">{{ obra }}</h1>
+        <p class="d-origen">{% if obra.constructora %}{{ obra.constructora }} · {% endif %}{% if obra.activa %}Activa{% else %}Cerrada{% endif %}{% if obra.inicio %} · desde {{ obra.inicio|date:"F Y" }}{% endif %}</p>
+      </div>
+      <a class="p-btn p-btn-claro" href="{% url 'obras:obra_editar' obra.pk %}">Editar</a>
+    </div>
+    {% if obra.requisitos_ingreso %}<p class="o-texto"><strong>Para entrar pide:</strong> {{ obra.requisitos_ingreso|linebreaksbr }}</p>{% endif %}
+    {% if obra.notas %}<p class="o-texto">{{ obra.notas|linebreaksbr }}</p>{% endif %}
+  </section>
+
+  <section class="p-tarjeta">
+    <div class="o-titulo-mes">
+      <h2>Estados de pago</h2>
+      <a class="p-btn p-btn-primario" href="{% url 'obras:ep_nuevo' obra.pk %}">Nuevo EP</a>
+    </div>
+    {% if filas_ep %}
+    <ul class="o-lista-simple">
+      {% for f in filas_ep %}
+      <li>
+        <span class="b-punto nivel-{{ f.nivel }}" aria-hidden="true"></span>
+        <div class="b-cuerpo">
+          <span class="b-linea1">
+            <a class="o-enlace" href="{% url 'obras:ep_editar' f.ep.pk %}"><strong>EP {{ f.ep.numero }}</strong></a>
+            <span class="b-etiqueta ep-{{ f.ep.estado }}">{{ f.ep.get_estado_display }}</span>
+          </span>
+          <span class="b-meta">
+            <span>{{ f.texto }}</span>
+            {% if f.ep.envio_hasta %}<span>Envío hasta {{ f.ep.envio_hasta|date:"d-m-Y" }}</span>{% endif %}
+            {% if f.ep.pago_previsto %}<span>Pago {{ f.ep.pago_previsto|date:"d-m-Y" }}</span>{% endif %}
+          </span>
+          {% if f.ep.nota %}<span class="o-nota">{{ f.ep.nota }}</span>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="d-ayuda">Sin estados de pago todavía.</p>
+    {% endif %}
+  </section>
+
+  <section class="p-tarjeta">
+    <h2>Libros de asistencia</h2>
+    {% if libros %}
+    <ul class="o-lista-simple">
+      {% for l in libros %}
+      <li>
+        <div class="b-cuerpo">
+          <span class="b-linea1"><strong>{{ l.mes|stringformat:"02d" }}/{{ l.anio }}</strong><span class="b-etiqueta libro-{{ l.estado }}">{{ l.get_estado_display }}</span></span>
+          {% if l.nota %}<span class="o-nota">{{ l.nota }}</span>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="d-ayuda">Sin libros registrados. Se marcan desde el tablero.</p>
+    {% endif %}
+  </section>
+
+  <section class="p-tarjeta">
+    <h2>Trabajadores en esta obra</h2>
+    {% if filas_trab %}
+    <ul class="o-lista-simple">
+      {% for f in filas_trab %}
+      <li>
+        <span class="b-punto nivel-{{ f.nivel }}" aria-hidden="true"></span>
+        <div class="b-cuerpo">
+          <a class="o-enlace" href="{% url 'obras:trabajador_editar' f.t.pk %}"><strong>{{ f.t }}</strong></a>
+          <span class="b-meta">{% for d in f.docs %}<span class="txt-{{ d.nivel }}">{{ d.doc.get_tipo_display }}: {{ d.texto|lower }}</span>{% empty %}<span>Sin fechas de documentos</span>{% endfor %}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="d-ayuda">Nadie asignado. Se asigna desde <a href="{% url 'obras:trabajadores' %}">Trabajadores</a>.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

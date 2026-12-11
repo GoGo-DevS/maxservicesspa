@@ -1,4 +1,4 @@
-{% load static %}<!DOCTYPE html>
+{% load static erp_accesos %}<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -15,10 +15,16 @@
 <body class="panel">
 {% block barra %}
   <header class="p-barra">
-    <a class="p-marca" href="{% url 'cotizaciones:bandeja' %}">
+    <a class="p-marca" href="{% block marca_url %}{% url 'cotizaciones:bandeja' %}{% endblock %}">
       <img src="{% static 'assets/brand/max-services-symbol-real-v2.webp' %}" alt="" width="32" height="32">
-      <span><strong>Max Services</strong><small>Cotizaciones</small></span>
+      <span><strong>Max Services</strong><small>{% block seccion %}Cotizaciones{% endblock %}</small></span>
     </a>
+    {% if user|ve_obras %}
+    <nav class="p-secciones" aria-label="Secciones">
+      {% if user|ve_cotizaciones %}<a href="{% url 'cotizaciones:bandeja' %}"{% block activa_cot %} aria-current="page"{% endblock %}>Cotizaciones</a>{% endif %}
+      <a href="{% url 'obras:tablero' %}"{% block activa_obras %}{% endblock %}>Obras</a>
+    </nav>
+    {% endif %}
     <div class="p-barra-der">
       <span class="p-usuario">{{ user.get_full_name|default:user.get_username }}</span>
       <form method="post" action="{% url 'cotizaciones:salir' %}">{% csrf_token %}

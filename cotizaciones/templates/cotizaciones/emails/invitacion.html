@@ -9,7 +9,7 @@
               <td style="padding:24px 24px 8px;">
                 <div style="font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#1567b3;">Max Services · Cotizaciones</div>
                 <h1 style="margin:10px 0 8px; font-size:21px; color:#0b1f33;">Hola {{ nombre }}, ya tienes acceso al panel</h1>
-                <p style="margin:0; font-size:15px; line-height:1.55;">Ahí aparecen las solicitudes que llegan a contacto@maxservicesspa.cl, las de la web y las de correo.</p>
+                <p style="margin:0; font-size:15px; line-height:1.55;">{% if solo_obras %}Ahí ves los estados de pago, los libros de asistencia y los documentos de los trabajadores que vencen.{% else %}Ahí aparecen las solicitudes que llegan a contacto@maxservicesspa.cl, las de la web y las de correo.{% if con_obras %} También ves Obras: estados de pago, libros de asistencia y documentos que vencen.{% endif %}{% endif %}</p>
               </td>
             </tr>
             <tr>

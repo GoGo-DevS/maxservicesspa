@@ -99,6 +99,7 @@ INSTALLED_APPS = [
     'core',
     'portfolio',
     'cotizaciones',
+    'obras',
 ]
 
 MIDDLEWARE = [
