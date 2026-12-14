@@ -1,4 +1,5 @@
 import logging
+from datetime import timedelta
 from smtplib import SMTPException
 from urllib.parse import urlparse
 from xml.sax.saxutils import escape
@@ -9,9 +10,11 @@ from django.core.mail import BadHeaderError
 from django.http import Http404, HttpResponse, HttpResponseGone, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import timezone
 
 from core.emailing import send_contact_request_notification
 from core.forms import ContactRequestForm
+from core.models import ContactRequest
 from core.locations import get_city_choices, get_commune_choices
 from core.seo import (
     absolute_static_url,
@@ -63,16 +66,41 @@ def _procesar_contacto(request, ruta_de_vuelta, servicio_inicial=None):
     if not contact_form.is_valid():
         return contact_form, None
 
+    _recibir_solicitud(request, contact_form)
+    # El "#formulario" hace que el navegador baje solo hasta el mensaje de exito:
+    # fuera de la portada no hay JavaScript que lea ?focus=formulario.
+    return contact_form, redirect(f"{ruta_de_vuelta}?focus=formulario#formulario")
+
+
+MENSAJE_RECIBIDA = "Solicitud enviada correctamente. El equipo revisará los antecedentes y responderá a la brevedad."
+VENTANA_REENVIO = timedelta(minutes=10)
+
+
+def _es_reenvio(contact_form):
+    """La misma persona mandando el mismo mensaje hace un rato: un doble clic, o
+    volvio a apretar porque la pagina tardaba en enviar los correos. Paso el
+    14-12-2026 y Felipe vio la misma cotizacion dos veces."""
+    datos = contact_form.cleaned_data
+    return ContactRequest.objects.filter(
+        email__iexact=datos["email"],
+        message=datos["message"],
+        created_at__gte=timezone.now() - VENTANA_REENVIO,
+    ).exists()
+
+
+def _recibir_solicitud(request, contact_form):
+    """Guarda el formulario, manda el aviso y la autorespuesta, y deja la
+    solicitud en el panel. Lo usan la portada, /contacto/ y cada servicio."""
+    if _es_reenvio(contact_form):
+        messages.success(request, MENSAJE_RECIBIDA)
+        return
     contact_request = contact_form.save()
     # Los Message-ID con que salen los correos: el panel de cotizaciones los usa
     # para reconocerlos despues al leer contacto@ y no duplicar la solicitud.
     ids_correo = {}
     try:
         send_contact_request_notification(contact_request, ids=ids_correo)
-        messages.success(
-            request,
-            "Solicitud enviada correctamente. El equipo revisará los antecedentes y responderá a la brevedad.",
-        )
+        messages.success(request, MENSAJE_RECIBIDA)
     except (OSError, SMTPException, BadHeaderError) as exc:
         logger.exception(
             "Contact form email notification failed. exception_type=%s exception_message=%s password_present=%s",
@@ -85,33 +113,13 @@ def _procesar_contacto(request, ruta_de_vuelta, servicio_inicial=None):
             "La solicitud fue registrada correctamente, pero el aviso por correo no pudo enviarse en este momento.",
         )
     registrar_formulario_seguro(contact_request, ids_correo)
-    # El "#formulario" hace que el navegador baje solo hasta el mensaje de exito:
-    # fuera de la portada no hay JavaScript que lea ?focus=formulario.
-    return contact_form, redirect(f"{ruta_de_vuelta}?focus=formulario#formulario")
 
 
 def home(request):
     if request.method == "POST":
         contact_form = ContactRequestForm(request.POST)
         if contact_form.is_valid():
-            contact_request = contact_form.save()
-            try:
-                send_contact_request_notification(contact_request)
-                messages.success(
-                    request,
-                    "Solicitud enviada correctamente. El equipo revisará los antecedentes y responderá a la brevedad.",
-                )
-            except (OSError, SMTPException, BadHeaderError) as exc:
-                logger.exception(
-                    "Contact form email notification failed. exception_type=%s exception_message=%s password_present=%s",
-                    exc.__class__.__name__,
-                    str(exc),
-                    bool(settings.EMAIL_HOST_PASSWORD),
-                )
-                messages.warning(
-                    request,
-                    "La solicitud fue registrada correctamente, pero el aviso por correo no pudo enviarse en este momento.",
-                )
+            _recibir_solicitud(request, contact_form)
             return redirect(f"{reverse('core:home')}?focus=formulario")
     else:
         contact_form = ContactRequestForm()

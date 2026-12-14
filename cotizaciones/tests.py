@@ -29,7 +29,12 @@ from core.models import ContactRequest
 from . import avisos, correo
 from .models import Evento, Mensaje, Sincronizacion, Solicitud
 from .permisos import GRUPO_PANEL, GRUPO_RESPONDE
-from .sincronizar import procesar_lote, registrar_formulario, sincronizar
+from .sincronizar import (
+    importar_formularios_pendientes,
+    procesar_lote,
+    registrar_formulario,
+    sincronizar,
+)
 
 CHILE = ZoneInfo("America/Santiago")
 # Hash rapido solo en pruebas: el de produccion tarda medio segundo por clave.
@@ -423,6 +428,23 @@ class FormularioEnPanelTests(TestCase):
             resp = self._post()
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(Solicitud.objects.count(), 1)
+
+    def test_dos_formularios_seguidos_del_mismo_cliente_son_una_solicitud(self):
+        """Lo que paso el 14-12: el aviso del primero abrio la solicitud al leer
+        contacto@, y el segundo formulario abrio OTRA al importarse."""
+        aviso = parseado(
+            "contacto@maxservicesspa.cl", "contacto@maxservicesspa.cl",
+            "Nueva consulta desde la web MAX SERVICES SPA", "Correo: romina@viaclub.cl",
+            reply_to="romina@viaclub.cl", fecha=timezone.now(),
+        )
+        procesar_lote([aviso])
+        self._contact_request()
+        self._contact_request(message="Chiller sin funcionar, y el segundo equipo tambien")
+        importar_formularios_pendientes()
+        importar_formularios_pendientes()  # cada lectura vuelve a pasar: no puede sumar nada
+        s = Solicitud.objects.get()
+        self.assertEqual(s.mensajes.filter(sentido="entrante").count(), 2)
+        self.assertEqual(importar_formularios_pendientes(), 0)
 
     def test_si_falla_el_panel_el_formulario_sigue_funcionando(self):
         with mock.patch("cotizaciones.sincronizar.registrar_formulario", side_effect=RuntimeError("x")):

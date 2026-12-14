@@ -291,6 +291,12 @@ def registrar_formulario(contact_request, ids=None):
         s.contact_request = contact_request
         s.save(update_fields=["contact_request", "actualizada_en"])
         return s
+    if s is not None:
+        # Otro formulario de la misma persona a los pocos minutos (doble clic, o
+        # corrigio un dato): es la misma consulta. Se suma como mensaje, sin abrir
+        # otra solicitud. El 14-12-2026 Felipe vio la misma cotizacion dos veces.
+        _sumar_formulario(s, contact_request, ids)
+        return s
     servicio = contact_request.get_service_display()
     s = Solicitud.objects.create(
         origen=Solicitud.Origen.WEB,
@@ -311,7 +317,7 @@ def registrar_formulario(contact_request, ids=None):
     s.registrar(Evento.Tipo.CREADA, "Llegó por el formulario de la web")
     Mensaje.objects.create(
         solicitud=s,
-        message_id=ids.get("aviso") or f"<formulario-{contact_request.pk}@panel.{correo.DOMINIO}>",
+        message_id=ids.get("aviso") or _id_formulario(contact_request),
         sentido=Mensaje.Sentido.ENTRANTE,
         de=email_cliente,
         de_nombre=contact_request.full_name[:160],
@@ -333,6 +339,30 @@ def registrar_formulario(contact_request, ids=None):
             fecha=contact_request.created_at,
         )
     return s
+
+
+def _id_formulario(contact_request):
+    return f"<formulario-{contact_request.pk}@panel.{correo.DOMINIO}>"
+
+
+def _sumar_formulario(s, contact_request, ids):
+    message_id = ids.get("aviso") or _id_formulario(contact_request)
+    if Mensaje.objects.filter(message_id=message_id).exists():
+        return
+    Mensaje.objects.create(
+        solicitud=s,
+        message_id=message_id,
+        sentido=Mensaje.Sentido.ENTRANTE,
+        de=s.cliente_email,
+        de_nombre=contact_request.full_name[:160],
+        para=getattr(settings, "CONTACT_EMAIL", ""),
+        asunto=f"Formulario web: {contact_request.get_service_display()}"[:300],
+        extracto=contact_request.message[: correo.TOPE_EXTRACTO],
+        fecha=contact_request.created_at,
+    )
+    if s.actividad_en is None or contact_request.created_at > s.actividad_en:
+        s.actividad_en = contact_request.created_at
+        s.save(update_fields=["actividad_en", "actualizada_en"])
 
 
 def registrar_formulario_seguro(contact_request, ids=None):
@@ -360,7 +390,10 @@ def importar_formularios_pendientes(dias=None):
     for cr in ContactRequest.objects.filter(
         created_at__gte=desde, solicitud_panel__isnull=True
     ):
-        if registrar_formulario_seguro(cr):
+        s = registrar_formulario_seguro(cr)
+        # Un formulario que se sumo a la solicitud de otro sigue sin solicitud
+        # propia y pasa por aca en cada lectura: no cuenta como nuevo.
+        if s is not None and s.contact_request_id == cr.pk:
             nuevos += 1
     return nuevos
 

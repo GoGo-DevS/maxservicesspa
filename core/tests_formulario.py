@@ -90,6 +90,57 @@ class FormularioEnSuPropiaPaginaTests(TestCase):
         self.assertEqual(ContactRequest.objects.count(), 1)
 
 
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    CONTACT_EMAIL="contacto@maxservicesspa.cl",
+    DEFAULT_FROM_EMAIL="contacto@maxservicesspa.cl",
+)
+class DobleEnvioTests(TestCase):
+    """14-12-2026: un cliente apreto Enviar dos veces el mismo minuto. Quedaron
+    dos solicitudes, dos avisos a contacto@, dos autorespuestas para el y la
+    misma cotizacion dos veces en el panel de Felipe."""
+
+    def test_el_mismo_mensaje_dos_veces_se_guarda_una_sola(self):
+        for ruta in ["/", "/servicios/extraccion-de-aire/"]:
+            with self.subTest(ruta=ruta):
+                ContactRequest.objects.all().delete()
+                mail.outbox.clear()
+                primero = self.client.post(ruta, DATOS_VALIDOS)
+                segundo = self.client.post(ruta, DATOS_VALIDOS)
+                self.assertEqual(primero.status_code, 302)
+                self.assertEqual(segundo.status_code, 302)
+                self.assertEqual(ContactRequest.objects.count(), 1)
+                self.assertEqual(len(mail.outbox), 2)
+                # La persona igual ve que su solicitud llego.
+                pagina = self.client.get(segundo["Location"]).content.decode()
+                self.assertIn("Solicitud enviada correctamente", pagina)
+
+    def test_otro_mensaje_de_la_misma_persona_si_se_guarda(self):
+        self.client.post("/", DATOS_VALIDOS)
+        self.client.post("/", dict(DATOS_VALIDOS, message="Tambien necesitamos cotizar la extraccion del subterraneo."))
+        self.assertEqual(ContactRequest.objects.count(), 2)
+
+    def test_pasado_un_rato_el_mismo_mensaje_vuelve_a_entrar(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        self.client.post("/", DATOS_VALIDOS)
+        ContactRequest.objects.update(created_at=timezone.now() - timedelta(minutes=11))
+        self.client.post("/", DATOS_VALIDOS)
+        self.assertEqual(ContactRequest.objects.count(), 2)
+
+    def test_la_portada_deja_la_solicitud_en_el_panel_al_tiro(self):
+        # Antes la portada no avisaba al panel: la solicitud aparecia recien
+        # cuando alguien leia contacto@ (la del 14-12 llego 20:07 y aparecio 20:46).
+        from cotizaciones.models import Solicitud
+
+        self.client.post("/", DATOS_VALIDOS)
+        s = Solicitud.objects.get()
+        self.assertEqual(s.contact_request, ContactRequest.objects.get())
+        self.assertEqual(s.mensajes.get(sentido="entrante").message_id, mail.outbox[0].extra_headers["Message-ID"])
+
+
 class ServicioPreseleccionadoTests(TestCase):
     """Quien cotiza desde la pagina de un servicio no tiene que volver a elegirlo,
     y Max recibe la solicitud ya clasificada."""
