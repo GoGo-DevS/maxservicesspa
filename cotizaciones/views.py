@@ -2,12 +2,15 @@ import email
 import hashlib
 import logging
 import re
+from functools import wraps
 from urllib.parse import quote
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.views import redirect_to_login
+from django.core.exceptions import PermissionDenied
 from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Prefetch, Q
@@ -57,6 +60,11 @@ def _filtro(ver):
     if ver == "otros":
         return base.filter(categoria=OTRO).order_by("-actividad_en", "-pk")
     return base.order_by("-actividad_en", "-pk")
+
+
+def por_responder():
+    """Las que esperan respuesta: el número del menú y del Inicio."""
+    return _filtro("por_responder")
 
 
 def _pestana_de(s):
@@ -137,6 +145,119 @@ def _sincronizar_si_corresponde(request):
 
 
 # ---------------------------------------------------------------- vistas
+
+def _entrada_requerida(vista):
+    """El Inicio: entra quien ve cotizaciones, obras o las dos (G-03)."""
+
+    @wraps(vista)
+    def envoltura(request, *args, **kwargs):
+        from obras.permisos import puede_ver_obras  # obras importa de aqui: import tardio
+
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path(), reverse("cotizaciones:entrar"))
+        if not (puede_ver(request.user) or puede_ver_obras(request.user)):
+            raise PermissionDenied("Esta cuenta no tiene acceso al panel.")
+        return sin_indexar(vista(request, *args, **kwargs))
+
+    return envoltura
+
+
+@_entrada_requerida
+def inicio(request):
+    """Lo que toca hoy, en orden: lo rojo primero. Cada tarjeta lleva a donde se resuelve."""
+    from obras import resumen
+    from obras.permisos import puede_ver_obras
+
+    ahora = timezone.now()
+    hoy = timezone.localdate()
+    tarjetas = []
+
+    if puede_ver(request.user):
+        _sincronizar_si_corresponde(request)
+        pendientes = list(por_responder().only("pk", "cliente_nombre", "cliente_empresa", "cliente_email",
+                                               "esperando_desde")[:1])
+        n = por_responder().count()
+        if n:
+            mas_antigua = pendientes[0]
+            dias = avisos.dias_habiles(mas_antigua.esperando_desde, ahora)
+            nivel = _nivel(dias)
+            tarjetas.append({
+                "clave": "cotizaciones",
+                "nivel": nivel,
+                "numero": n,
+                "titulo": "cliente espera respuesta" if n == 1 else "clientes esperan respuesta",
+                "texto": f"El que más espera: {mas_antigua.titulo}, hace {_dias_txt(dias)}.",
+                "boton": "Responder",
+                "url": reverse("cotizaciones:bandeja") + "?ver=por_responder",
+            })
+        else:
+            tarjetas.append({
+                "clave": "cotizaciones", "nivel": "ok", "numero": 0,
+                "titulo": "cotizaciones por responder",
+                "texto": "Todos los que escribieron tienen respuesta.",
+                "boton": "Ver cotizaciones", "url": reverse("cotizaciones:bandeja"),
+            })
+
+    if puede_ver_obras(request.user):
+        filas = resumen.estados_de_pago(hoy)
+        rojos = [f for f in filas if f["nivel"] == "rojo"]
+        toca = [f for f in filas if f["nivel"] == "ambar"]
+        if rojos:
+            primero = rojos[0]
+            tarjetas.append({
+                "clave": "ep", "nivel": "rojo", "numero": len(rojos),
+                "titulo": "estado de pago atrasado" if len(rojos) == 1 else "estados de pago atrasados",
+                "texto": f"Parte por {primero['ep'].obra} EP {primero['ep'].numero}: {primero['texto'].lower()}.",
+                "boton": "Ver estados de pago", "url": reverse("obras:tablero") + "#ep",
+            })
+        if toca:
+            tarjetas.append({
+                "clave": "ep-enviar", "nivel": "ambar", "numero": len(toca),
+                "titulo": "estado de pago toca enviar" if len(toca) == 1 else "estados de pago toca enviar",
+                "texto": "Ya están en su semana de envío: " + ", ".join(
+                    f"{f['ep'].obra} EP {f['ep'].numero}" for f in toca[:3]) + ("…" if len(toca) > 3 else "."),
+                "boton": "Ver estados de pago", "url": reverse("obras:tablero") + "#ep",
+            })
+        if not rojos and not toca:
+            tarjetas.append({
+                "clave": "ep", "nivel": "ok", "numero": 0, "titulo": "estados de pago atrasados",
+                "texto": "Ninguno atrasado ni por enviar esta semana.",
+                "boton": "Ver estados de pago", "url": reverse("obras:tablero") + "#ep",
+            })
+
+        libros = resumen.libros_que_faltan(hoy)
+        n = len(libros["faltan"])
+        tarjetas.append({
+            "clave": "libros", "nivel": "rojo" if n and hoy.day > 10 else "ambar" if n else "ok",
+            "numero": n,
+            "titulo": f"libro{'s' if n != 1 else ''} de asistencia de {libros['mes_txt']} "
+                      f"{'que faltan' if n != 1 else 'que falta'}",
+            "texto": ("Faltan: " + ", ".join(o.nombre for o in libros["faltan"][:4]) + ("…" if n > 4 else "."))
+            if n else f"Están todos los de {libros['mes_txt']}.",
+            "boton": "Ver libros", "url": reverse("obras:tablero") + "#libros",
+        })
+
+        docs = resumen.documentos_por_vencer(hoy)
+        vencidos, por_vencer = docs["vencidos"], docs["por_vencer"]
+        if vencidos or por_vencer:
+            tarjetas.append({
+                "clave": "docs", "nivel": "rojo" if vencidos else "ambar",
+                "numero": len(vencidos) or len(por_vencer),
+                "titulo": (f"documento{'s' if len(vencidos) != 1 else ''} vencido{'s' if len(vencidos) != 1 else ''}"
+                           if vencidos else
+                           f"documento{'s' if len(por_vencer) != 1 else ''} vence{'n' if len(por_vencer) != 1 else ''} este mes"),
+                "texto": "De: " + ", ".join(sorted({d.trabajador.nombre for d in (vencidos or por_vencer)})[:4]) + ".",
+                "boton": "Ver trabajadores", "url": reverse("obras:trabajadores"),
+            })
+
+    orden = {"rojo": 0, "ambar": 1, "verde": 2, "ok": 3}
+    tarjetas.sort(key=lambda t: orden[t["nivel"]])
+    urgentes = sum(1 for t in tarjetas if t["nivel"] in ("rojo", "ambar"))
+    return render(request, "cotizaciones/inicio.html", {
+        "tarjetas": tarjetas,
+        "urgentes": urgentes,
+    })
+
 
 @panel_requerido
 def bandeja(request):
@@ -450,12 +571,8 @@ class Entrar(auth_views.LoginView):
         return sin_indexar(super().form_invalid(form))
 
     def get_default_redirect_url(self):
-        from obras.permisos import puede_ver_obras  # obras importa de aqui: import tardio
-
-        user = self.request.user
-        if not puede_ver(user) and puede_ver_obras(user):
-            return reverse("obras:tablero")
-        return reverse("cotizaciones:bandeja")
+        # Todos parten en el Inicio: dice lo que toca hoy, sea cotización u obra.
+        return reverse("cotizaciones:inicio")
 
     def get(self, request, *args, **kwargs):
         return sin_indexar(super().get(request, *args, **kwargs))

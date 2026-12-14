@@ -1,15 +1,19 @@
 {% extends "obras/base.html" %}
 {% block contenido %}
-<header class="b-cabecera">
+<section class="p-cabeza">
+  <span class="p-cabeza-icono" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5"/><path d="M9 10h.01M15 10h.01"/></svg>
+  </span>
   <div>
+    <p class="p-kick">Cobrar a tiempo</p>
     <h1>Obras</h1>
-    <p class="b-sub">Estados de pago, libros de asistencia y documentos que vencen. Hoy es {{ hoy|date:"l j \d\e F" }}.</p>
+    <p class="p-cabeza-sub">Estados de pago, libros de asistencia y documentos que vencen. Lo rojo primero.</p>
   </div>
-  <div class="o-acciones-cab">
-    <a class="p-btn p-btn-claro" href="{% url 'obras:trabajadores' %}">Trabajadores</a>
-    <a class="p-btn p-btn-primario" href="{% url 'obras:obra_nueva' %}">Nueva obra</a>
-  </div>
-</header>
+  <a class="p-btn p-btn-primario p-cabeza-accion" href="{% url 'obras:obra_nueva' %}">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    Nueva obra
+  </a>
+</section>
 
 {% if sin_obras %}
 <div class="b-vacio">
@@ -18,38 +22,59 @@
 </div>
 {% endif %}
 
-{% if ep_rojos or docs_vencidos %}
-<div class="b-alerta" role="status">
-  <span class="b-punto nivel-rojo" aria-hidden="true"></span>
-  <span>
-    {% if ep_rojos %}{{ ep_rojos }} estado{{ ep_rojos|pluralize }} de pago atrasado{{ ep_rojos|pluralize }} o trabado{{ ep_rojos|pluralize }}{% endif %}{% if ep_rojos and docs_vencidos %} · {% endif %}{% if docs_vencidos %}{{ docs_vencidos }} documento{{ docs_vencidos|pluralize }} vencido{{ docs_vencidos|pluralize }}{% endif %}
-  </span>
+<div class="o-cifras">
+  <a class="o-cifra nivel-rojo{% if not ep_rojos %} cero{% endif %}" href="#ep"><b>{{ ep_rojos }}</b><span>Atrasados o trabados</span></a>
+  <a class="o-cifra nivel-ambar{% if not ep_toca %} cero{% endif %}" href="#ep"><b>{{ ep_toca }}</b><span>Toca enviar</span></a>
+  <a class="o-cifra nivel-verde{% if not ep_esperando %} cero{% endif %}" href="#ep"><b>{{ ep_esperando }}</b><span>Esperando pago</span></a>
+  <a class="o-cifra nivel-{% if libros_faltan %}ambar{% else %}verde{% endif %}{% if not libros_faltan %} cero{% endif %}" href="#libros"><b>{{ libros_faltan }}</b><span>Libros que faltan</span></a>
 </div>
+
+{% if docs_vencidos %}
+<a class="b-alerta" href="#docs" role="status">
+  <span class="b-punto nivel-rojo" aria-hidden="true"></span>
+  {{ docs_vencidos }} documento{{ docs_vencidos|pluralize }} de trabajadores vencido{{ docs_vencidos|pluralize }}: esa gente no puede entrar a obra.
+</a>
 {% endif %}
 
-<section class="o-bloque" aria-labelledby="t-ep">
+<section class="o-bloque" id="ep" aria-labelledby="t-ep">
   <h2 id="t-ep">Estados de pago abiertos <span class="b-cuenta">{{ filas_ep|length }}</span></h2>
   {% if filas_ep %}
   <ul class="b-lista">
     {% for f in filas_ep %}
-    <li class="o-fila">
-      <span class="b-punto nivel-{{ f.nivel }}" aria-hidden="true"></span>
-      <div class="b-cuerpo">
-        <a class="o-titulo o-enlace" href="{% url 'obras:obra' f.ep.obra.pk %}">{{ f.ep.obra }} · EP {{ f.ep.numero }}</a>
-        <span class="b-meta">
+    <li class="o-fila nivel-{{ f.nivel }}">
+      <div class="o-info">
+        <span class="o-linea1">
+          <a class="o-titulo o-enlace" href="{% url 'obras:obra' f.ep.obra.pk %}">{{ f.ep.obra }} · EP {{ f.ep.numero }}</a>
           <span class="b-espera nivel-{{ f.nivel }}">{{ f.texto }}</span>
+        </span>
+        <span class="b-meta">
+          {% if f.texto != f.ep.get_estado_display %}<span class="b-etiqueta ep-{{ f.ep.estado }}">{{ f.ep.get_estado_display }}</span>{% endif %}
           {% if f.ep.envio_desde or f.ep.envio_hasta %}<span>Envío {% if f.ep.envio_desde %}{{ f.ep.envio_desde|date:"d-m" }}{% endif %}{% if f.ep.envio_desde and f.ep.envio_hasta %} al {% endif %}{% if f.ep.envio_hasta %}{{ f.ep.envio_hasta|date:"d-m" }}{% endif %}</span>{% endif %}
           {% if f.ep.pago_previsto %}<span>Pago {{ f.ep.pago_previsto|date:"d-m" }}</span>{% endif %}
         </span>
         {% if f.ep.nota %}<span class="o-nota">{{ f.ep.nota }}</span>{% endif %}
-        <form class="o-cambiar" method="post" action="{% url 'obras:ep_estado' f.ep.pk %}">{% csrf_token %}
-          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <label class="visually-hidden" for="ep-{{ f.ep.pk }}">Estado de {{ f.ep.obra }} EP {{ f.ep.numero }}</label>
-          <select id="ep-{{ f.ep.pk }}" name="estado">
-            {% for valor, nombre in estados_ep %}<option value="{{ valor }}"{% if valor == f.ep.estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
-          </select>
-          <button class="p-btn p-btn-claro" type="submit">Guardar</button>
+      </div>
+      <div class="o-accion">
+        {% if f.paso %}
+        <form method="post" action="{% url 'obras:ep_estado' f.ep.pk %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}#ep">
+          <button class="p-btn p-btn-verde o-listo" type="submit" name="estado" value="{{ f.paso.estado }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            {{ f.paso.texto }}
+          </button>
         </form>
+        {% endif %}
+        <details class="o-mas">
+          <summary>Otro cambio</summary>
+          <form class="o-cambiar" method="post" action="{% url 'obras:ep_estado' f.ep.pk %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}#ep">
+            <label class="visually-hidden" for="ep-{{ f.ep.pk }}">Estado de {{ f.ep.obra }} EP {{ f.ep.numero }}</label>
+            <select id="ep-{{ f.ep.pk }}" name="estado">
+              {% for valor, nombre in estados_ep %}<option value="{{ valor }}"{% if valor == f.ep.estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+            <button class="p-btn p-btn-claro" type="submit">Guardar</button>
+          </form>
+        </details>
       </div>
     </li>
     {% endfor %}
@@ -59,36 +84,47 @@
   {% endif %}
 </section>
 
-<section class="o-bloque" aria-labelledby="t-libro">
+<section class="o-bloque" id="libros" aria-labelledby="t-libro">
   <div class="o-titulo-mes">
     <h2 id="t-libro">Libro de asistencia de {{ mes_txt }}</h2>
     <nav class="o-meses" aria-label="Cambiar de mes">
-      <a class="p-btn p-btn-fantasma" href="?mes={{ mes_antes }}" aria-label="Mes anterior">‹</a>
-      <a class="p-btn p-btn-fantasma" href="?mes={{ mes_despues }}" aria-label="Mes siguiente">›</a>
+      <a class="p-btn p-btn-fantasma" href="?mes={{ mes_antes }}#libros" aria-label="Mes anterior">‹</a>
+      <a class="p-btn p-btn-fantasma" href="?mes={{ mes_despues }}#libros" aria-label="Mes siguiente">›</a>
     </nav>
   </div>
   {% if filas_libro %}
   <p class="o-resumen">{% if libros_faltan %}Faltan {{ libros_faltan }} de {{ filas_libro|length }} obras.{% else %}Están todos.{% endif %}</p>
   <ul class="b-lista">
     {% for f in filas_libro %}
-    <li class="o-fila">
-      <span class="b-punto {% if f.listo %}nivel-ok{% elif f.estado == 'pendiente' %}nivel-rojo{% else %}nivel-ambar{% endif %}" aria-hidden="true"></span>
-      <div class="b-cuerpo">
-        <span class="b-linea1">
+    <li class="o-fila {% if f.listo %}nivel-ok{% elif f.estado == 'pendiente' %}nivel-rojo{% else %}nivel-ambar{% endif %}">
+      <div class="o-info">
+        <span class="o-linea1">
           <a class="o-titulo o-enlace" href="{% url 'obras:obra' f.obra.pk %}">{{ f.obra }}</a>
           <span class="b-etiqueta libro-{{ f.estado }}">{{ f.estado_txt }}</span>
         </span>
         {% if f.libro.nota %}<span class="o-nota">{{ f.libro.nota }}</span>{% endif %}
-        {% if f.listo %}<details class="o-mas"><summary>Cambiar</summary>{% endif %}
-        <form class="o-cambiar" method="post" action="{% url 'obras:libro_estado' f.obra.pk anio mes %}">{% csrf_token %}
-          <input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <label class="visually-hidden" for="libro-{{ f.obra.pk }}">Libro de {{ f.obra }}</label>
-          <select id="libro-{{ f.obra.pk }}" name="estado">
-            {% for valor, nombre in estados_libro %}<option value="{{ valor }}"{% if valor == f.estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
-          </select>
-          <button class="p-btn p-btn-claro" type="submit">Guardar</button>
+      </div>
+      <div class="o-accion">
+        {% if f.paso %}
+        <form method="post" action="{% url 'obras:libro_estado' f.obra.pk anio mes %}">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}#libros">
+          <button class="p-btn p-btn-verde o-listo" type="submit" name="estado" value="{{ f.paso.estado }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+            {{ f.paso.texto }}
+          </button>
         </form>
-        {% if f.listo %}</details>{% endif %}
+        {% endif %}
+        <details class="o-mas">
+          <summary>{% if f.paso %}Otro cambio{% else %}Cambiar{% endif %}</summary>
+          <form class="o-cambiar" method="post" action="{% url 'obras:libro_estado' f.obra.pk anio mes %}">{% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}#libros">
+            <label class="visually-hidden" for="libro-{{ f.obra.pk }}">Libro de {{ f.obra }}</label>
+            <select id="libro-{{ f.obra.pk }}" name="estado">
+              {% for valor, nombre in estados_libro %}<option value="{{ valor }}"{% if valor == f.estado %} selected{% endif %}>{{ nombre }}</option>{% endfor %}
+            </select>
+            <button class="p-btn p-btn-claro" type="submit">Guardar</button>
+          </form>
+        </details>
       </div>
     </li>
     {% endfor %}
@@ -98,20 +134,24 @@
   {% endif %}
 </section>
 
-<section class="o-bloque" aria-labelledby="t-doc">
+<section class="o-bloque" id="docs" aria-labelledby="t-doc">
   <h2 id="t-doc">Documentos que vencen en 30 días <span class="b-cuenta">{{ filas_doc|length }}</span></h2>
   {% if filas_doc %}
   <ul class="b-lista">
     {% for f in filas_doc %}
-    <li class="o-fila">
-      <span class="b-punto nivel-{{ f.nivel }}" aria-hidden="true"></span>
-      <div class="b-cuerpo">
-        <a class="o-titulo o-enlace" href="{% url 'obras:trabajador_editar' f.doc.trabajador.pk %}">{{ f.doc.trabajador }}</a>
-        <span class="b-meta">
+    <li class="o-fila nivel-{{ f.nivel }}">
+      <div class="o-info">
+        <span class="o-linea1">
+          <a class="o-titulo o-enlace" href="{% url 'obras:trabajador_editar' f.doc.trabajador.pk %}">{{ f.doc.trabajador }}</a>
           <span class="b-espera nivel-{{ f.nivel }}">{{ f.texto }}</span>
+        </span>
+        <span class="b-meta">
           <span>{{ f.doc.get_tipo_display }}</span>
           {% for o in f.doc.trabajador.obras.all %}<span class="b-etiqueta">{{ o }}</span>{% endfor %}
         </span>
+      </div>
+      <div class="o-accion">
+        <a class="p-btn p-btn-claro" href="{% url 'obras:trabajador_editar' f.doc.trabajador.pk %}">Poner la fecha nueva</a>
       </div>
     </li>
     {% endfor %}

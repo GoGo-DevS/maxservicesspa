@@ -1,0 +1,36 @@
+{% extends "cotizaciones/base.html" %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<section class="p-cabeza">
+  <span class="p-cabeza-icono" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>
+  </span>
+  <div>
+    <p class="p-kick">Inicio</p>
+    <h1>Lo que te toca hoy</h1>
+    <p class="p-cabeza-sub">{% if urgentes %}Hay {{ urgentes }} cosa{{ urgentes|pluralize }} por hacer. Parte por la de arriba.{% else %}Todo al día: no hay nada urgente.{% endif %}</p>
+  </div>
+</section>
+
+<ul class="i-tarjetas">
+  {% for t in tarjetas %}
+  <li class="i-tarjeta nivel-{{ t.nivel }}" data-tarjeta="{{ t.clave }}">
+    <span class="i-num">{{ t.numero }}</span>
+    <div class="i-texto">
+      <h2>{{ t.titulo|capfirst }}</h2>
+      <p>{{ t.texto }}</p>
+    </div>
+    <a class="p-btn {% if t.nivel == 'rojo' or t.nivel == 'ambar' %}p-btn-primario{% else %}p-btn-claro{% endif %} i-boton" href="{{ t.url }}">
+      {{ t.boton }}
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+
+<p class="i-leyenda" aria-hidden="true">
+  <span><span class="m-color rojo"></span>Urgente</span>
+  <span><span class="m-color ambar"></span>Toca pronto</span>
+  <span><span class="m-color verde"></span>Al día</span>
+</p>
+{% endblock %}

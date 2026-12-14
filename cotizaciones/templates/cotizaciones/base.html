@@ -11,32 +11,118 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Sora:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/panel.css' %}">
+  <script src="{% static 'js/panel.js' %}" defer></script>
 </head>
 <body class="panel">
 {% block barra %}
-  <header class="p-barra">
-    <a class="p-marca" href="{% block marca_url %}{% url 'cotizaciones:bandeja' %}{% endblock %}">
-      <img src="{% static 'assets/brand/max-services-symbol-real-v2.webp' %}" alt="" width="32" height="32">
-      <span><strong>Max Services</strong><small>{% block seccion %}Cotizaciones{% endblock %}</small></span>
+{% menu_panel as m %}
+{% with ns=request.resolver_match.namespace un=request.resolver_match.url_name %}
+  {# Menú como el de SINAIL: fijo a la izquierda en el computador, abajo en el teléfono. #}
+  <aside class="m-lateral" aria-label="Menú">
+    <a class="m-marca" href="{% url 'cotizaciones:inicio' %}">
+      <img src="{% static 'assets/brand/max-services-symbol-real-v2.webp' %}" alt="" width="40" height="40">
+      <span><strong>Max Services</strong><small>Gestión</small></span>
     </a>
-    {% if user|ve_obras %}
-    <nav class="p-secciones" aria-label="Secciones">
-      {% if user|ve_cotizaciones %}<a href="{% url 'cotizaciones:bandeja' %}"{% block activa_cot %} aria-current="page"{% endblock %}>Cotizaciones</a>{% endif %}
-      <a href="{% url 'obras:tablero' %}"{% block activa_obras %}{% endblock %}>Obras</a>
+    <nav class="m-nav">
+      <a href="{% url 'cotizaciones:inicio' %}"{% if un == "inicio" %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+        <span>Inicio</span>
+      </a>
+      {% if m.ve_cot %}
+      <a href="{% url 'cotizaciones:bandeja' %}"{% if ns == "cotizaciones" and un != "inicio" %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13l2.5-8h11L20 13v6H4z"/></svg>
+        <span>Cotizaciones</span>{% if m.cot %}<b class="m-num" title="Esperan respuesta">{{ m.cot }}</b>{% endif %}
+      </a>
+      {% endif %}
+      {% if m.ve_obras %}
+      <a href="{% url 'obras:tablero' %}"{% if ns == "obras" and un != "trabajadores" and un != "trabajador_nuevo" and un != "trabajador_editar" %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5"/><path d="M9 10h.01M15 10h.01"/></svg>
+        <span>Obras</span>{% if m.obras_rojo %}<b class="m-num m-num-rojo" title="Estados de pago atrasados">{{ m.obras_rojo }}</b>{% endif %}
+      </a>
+      <a href="{% url 'obras:trabajadores' %}"{% if un == "trabajadores" or un == "trabajador_nuevo" or un == "trabajador_editar" %} aria-current="page"{% endif %}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.6 3 5.2"/></svg>
+        <span>Trabajadores</span>
+      </a>
+      {% endif %}
     </nav>
-    {% endif %}
-    <div class="p-barra-der">
-      <span class="p-usuario">{{ user.get_full_name|default:user.get_username }}</span>
+    <div class="m-pie">
+      <button class="m-enlace" type="button" data-abrir-bienvenida>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg>
+        <span>Ayuda</span>
+      </button>
+      <div class="m-usuario">
+        <span class="m-inicial" aria-hidden="true">{{ m.inicial }}</span>
+        <span><strong>{{ m.nombre }}</strong><small>{{ m.rol }}</small></span>
+      </div>
       <form method="post" action="{% url 'cotizaciones:salir' %}">{% csrf_token %}
-        <button class="p-btn p-btn-fantasma" type="submit">Salir</button>
+        <button class="m-enlace" type="submit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>
+          <span>Salir</span>
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <header class="m-arriba">
+    <a class="m-marca-movil" href="{% url 'cotizaciones:inicio' %}" aria-label="Inicio">
+      <img src="{% static 'assets/brand/max-services-symbol-real-v2.webp' %}" alt="" width="34" height="34">
+    </a>
+    <p class="m-saludo"><span>{{ m.saludo }}, {{ m.nombre }}</span><span class="m-fecha">{{ m.hoy|date:"l j \d\e F"|capfirst }}</span></p>
+    <div class="m-arriba-der">
+      <button class="m-icono" type="button" data-abrir-bienvenida aria-label="Ayuda">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg>
+      </button>
+      <form method="post" action="{% url 'cotizaciones:salir' %}">{% csrf_token %}
+        <button class="m-icono" type="submit" aria-label="Salir">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>
+        </button>
       </form>
     </div>
   </header>
+
+  <nav class="m-abajo" aria-label="Menú">
+    <a href="{% url 'cotizaciones:inicio' %}"{% if un == "inicio" %} aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>
+      <span>Inicio</span>
+    </a>
+    {% if m.ve_cot %}
+    <a href="{% url 'cotizaciones:bandeja' %}"{% if ns == "cotizaciones" and un != "inicio" %} aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13l2.5-8h11L20 13v6H4z"/></svg>
+      <span>Cotizaciones</span>{% if m.cot %}<b class="m-num">{{ m.cot }}</b>{% endif %}
+    </a>
+    {% endif %}
+    {% if m.ve_obras %}
+    <a href="{% url 'obras:tablero' %}"{% if ns == "obras" and un != "trabajadores" and un != "trabajador_nuevo" and un != "trabajador_editar" %} aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-5h6v5"/><path d="M9 10h.01M15 10h.01"/></svg>
+      <span>Obras</span>{% if m.obras_rojo %}<b class="m-num m-num-rojo">{{ m.obras_rojo }}</b>{% endif %}
+    </a>
+    <a href="{% url 'obras:trabajadores' %}"{% if un == "trabajadores" or un == "trabajador_nuevo" or un == "trabajador_editar" %} aria-current="page"{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.6 3 5.2"/></svg>
+      <span>Personas</span>
+    </a>
+    {% endif %}
+  </nav>
+
+  {# La primera vez que alguien entra, y cada vez que toca Ayuda. #}
+  <dialog class="m-bienvenida" id="bienvenida" data-usuario="{{ user.pk }}" aria-labelledby="bienvenida-titulo">
+    <form method="dialog">
+      <p class="m-kick">Bienvenida</p>
+      <h2 id="bienvenida-titulo">Hola, {{ m.nombre }}. Así se usa el panel</h2>
+      <ol class="m-pasos">
+        <li><b>Parte siempre por Inicio.</b> Ahí sale lo que toca hacer hoy, lo más urgente arriba.</li>
+        <li><b>Los colores:</b> <span class="m-color rojo"></span> rojo es urgente, <span class="m-color ambar"></span> amarillo toca pronto y <span class="m-color verde"></span> verde está al día.</li>
+        <li><b>Cada fila tiene un botón</b> con lo que sigue, por ejemplo <q>Ya lo envié</q>. Tócalo cuando lo hagas y el panel se ordena solo.</li>
+        <li><b>Si te pierdes,</b> toca <b>Ayuda</b> (el signo de pregunta) y vuelves a ver esto.</li>
+      </ol>
+      <button class="p-btn p-btn-primario m-entendido" value="ok">Entendido</button>
+    </form>
+  </dialog>
+{% endwith %}
 {% endblock %}
   <main class="p-main">
     {% if messages %}
     <div class="p-avisos">
-      {% for m in messages %}<div class="p-aviso p-aviso-{{ m.tags }}" role="status">{{ m }}</div>{% endfor %}
+      {% for aviso in messages %}<div class="p-aviso p-aviso-{{ aviso.tags }}" role="status">{{ aviso }}</div>{% endfor %}
     </div>
     {% endif %}
     {% block contenido %}{% endblock %}

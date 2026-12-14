@@ -195,13 +195,13 @@ class EntrarYBarraTests(TestCase):
         return self.client.post(reverse("cotizaciones:entrar"),
                                 {"username": nombre, "password": "clave-segura-123"})
 
-    def test_quien_solo_ve_obras_entra_directo_a_obras(self):
+    def test_quien_solo_ve_obras_entra_al_inicio(self):
         usuario("mari", GRUPO_OBRAS)
-        self.assertRedirects(self.entrar("mari"), reverse("obras:tablero"), fetch_redirect_response=False)
+        self.assertRedirects(self.entrar("mari"), reverse("cotizaciones:inicio"), fetch_redirect_response=False)
 
-    def test_quien_ve_cotizaciones_sigue_entrando_a_la_bandeja(self):
+    def test_quien_ve_cotizaciones_tambien_entra_al_inicio(self):
         usuario("felipe", GRUPO_PANEL, GRUPO_OBRAS)
-        self.assertRedirects(self.entrar("felipe"), reverse("cotizaciones:bandeja"),
+        self.assertRedirects(self.entrar("felipe"), reverse("cotizaciones:inicio"),
                              fetch_redirect_response=False)
 
     def test_la_barra_muestra_obras_solo_a_quien_puede(self):
@@ -555,3 +555,113 @@ class InvitarTests(TestCase):
         call_command("panel_invitar", "d@prueba.cl", "--sin-correo", stdout=mock.MagicMock())
         u = get_user_model().objects.get(username="d@prueba.cl")
         self.assertEqual(list(u.groups.values_list("name", flat=True)), [GRUPO_PANEL])
+
+
+# ---------------------------------------------------------------- inicio y menú (14-12-2026)
+
+@HASH_RAPIDO
+@override_settings(PANEL_IMAP_PASSWORD="", PANEL_IMAP_USER="")
+class InicioYMenuTests(TestCase):
+    """El Inicio dice lo que toca hoy y cada fila de Obras trae un botón con lo que sigue.
+
+    Lo usan Felipe y María Inés, que no son de tecnología: lo que se prueba es que
+    cada uno vea solo lo suyo, lo rojo arriba, y que el botón haga lo que dice.
+    """
+
+    def setUp(self):
+        CON_HOY.start()
+        self.addCleanup(CON_HOY.stop)
+        self.obra = Obra.objects.create(nombre="Fontana")
+        # Enviado con el pago vencido: rojo.
+        self.rojo = EstadoPago.objects.create(
+            obra=self.obra, numero=12, estado=EstadoPago.Estado.ENVIADO,
+            envio_hasta=date(2026, 11, 16), pago_previsto=date(2026, 11, 30),
+        )
+        # Listo para enviar y dentro de su semana: amarillo.
+        self.toca = EstadoPago.objects.create(
+            obra=Obra.objects.create(nombre="Sierra"), numero=3, estado=EstadoPago.Estado.POR_ENVIAR,
+            envio_desde=date(2026, 12, 9), envio_hasta=date(2026, 12, 15),
+        )
+
+    def html(self, ruta):
+        r = self.client.get(ruta)
+        self.assertEqual(r.status_code, 200, ruta)
+        return r.content.decode()
+
+    def test_sin_sesion_va_a_entrar_y_sin_grupo_no_entra(self):
+        r = self.client.get(reverse("cotizaciones:inicio"))
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith(reverse("cotizaciones:entrar")))
+        self.client.force_login(usuario("cualquiera"))
+        self.assertEqual(self.client.get(reverse("cotizaciones:inicio")).status_code, 403)
+
+    def test_mari_ve_obras_y_nada_de_cotizaciones(self):
+        self.client.force_login(usuario("mari", GRUPO_OBRAS))
+        html = self.html(reverse("cotizaciones:inicio"))
+        self.assertIn('data-tarjeta="ep"', html)
+        self.assertIn("Fontana EP 12", html)
+        self.assertNotIn('data-tarjeta="cotizaciones"', html)
+        self.assertNotIn(f'href="{reverse("cotizaciones:bandeja")}"', html)
+
+    def test_quien_solo_ve_cotizaciones_no_ve_obras_en_el_inicio(self):
+        self.client.force_login(usuario("solo_cot", GRUPO_PANEL))
+        html = self.html(reverse("cotizaciones:inicio"))
+        self.assertIn('data-tarjeta="cotizaciones"', html)
+        self.assertNotIn("Fontana", html)
+        self.assertNotIn(reverse("obras:tablero"), html)
+
+    def test_lo_rojo_va_antes_que_lo_que_esta_al_dia(self):
+        self.client.force_login(usuario("felipe", GRUPO_PANEL, GRUPO_OBRAS))
+        html = self.html(reverse("cotizaciones:inicio"))
+        # Sin cotizaciones pendientes esa tarjeta está al día: va después del EP rojo.
+        self.assertLess(html.index('data-tarjeta="ep"'), html.index('data-tarjeta="cotizaciones"'))
+        self.assertIn('data-tarjeta="ep-enviar"', html)
+        self.assertIn("Sierra EP 3", html)
+
+    def test_cotizacion_esperando_aparece_con_el_que_mas_espera(self):
+        from django.utils import timezone as tz
+
+        from cotizaciones.models import Solicitud
+
+        hace = tz.now() - timedelta(days=3)
+        Solicitud.objects.create(
+            origen=Solicitud.Origen.CORREO, cliente_email="cliente@x.cl", cliente_empresa="Clínica Uno",
+            asunto="Cotizar mantención", recibida_en=hace, esperando_desde=hace,
+        )
+        self.client.force_login(usuario("felipe", GRUPO_PANEL))
+        html = self.html(reverse("cotizaciones:inicio"))
+        self.assertIn("Cliente espera respuesta", html)
+        self.assertIn("Clínica Uno", html)
+
+    def test_el_menu_muestra_el_numero_rojo_de_obras(self):
+        self.client.force_login(usuario("mari", GRUPO_OBRAS))
+        html = self.html(reverse("obras:tablero"))
+        self.assertIn('m-num-rojo" title="Estados de pago atrasados">1<', html)
+
+    def test_cada_fila_trae_el_boton_con_lo_que_sigue(self):
+        self.client.force_login(usuario("mari", GRUPO_OBRAS))
+        html = self.html(reverse("obras:tablero"))
+        self.assertIn('value="enviado"', html)
+        self.assertIn("Ya lo envié", html)
+        self.assertIn("Ya pagaron", html)
+        self.assertIn("Ya lo mandé", html)  # libro de noviembre que falta
+
+    def test_el_boton_de_un_toque_cambia_el_estado_y_vuelve_al_tablero(self):
+        self.client.force_login(usuario("mari", GRUPO_OBRAS))
+        r = self.client.post(reverse("obras:ep_estado", args=[self.toca.pk]),
+                             {"estado": "enviado", "next": reverse("obras:tablero") + "#ep"})
+        self.assertRedirects(r, reverse("obras:tablero") + "#ep", fetch_redirect_response=False)
+        self.toca.refresh_from_db()
+        self.assertEqual(self.toca.estado, EstadoPago.Estado.ENVIADO)
+
+    def test_el_inicio_no_hace_una_consulta_por_fila(self):
+        self.client.force_login(usuario("felipe", GRUPO_PANEL, GRUPO_OBRAS))
+        self.client.get(reverse("cotizaciones:inicio"))  # calienta sesión y grupos
+        with CaptureQueriesContext(connection) as pocas:
+            self.client.get(reverse("cotizaciones:inicio"))
+        for i in range(10):
+            o = Obra.objects.create(nombre=f"Obra extra {i}")
+            EstadoPago.objects.create(obra=o, numero=1, estado=EstadoPago.Estado.TRABADO)
+        with CaptureQueriesContext(connection) as muchas:
+            self.client.get(reverse("cotizaciones:inicio"))
+        self.assertEqual(len(pocas), len(muchas))

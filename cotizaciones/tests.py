@@ -672,10 +672,11 @@ class EntrarTests(TestCase):
                                                          "clave-larga-felipe")
         self.user.groups.add(Group.objects.get(name=GRUPO_RESPONDE))
 
-    def test_entra_y_llega_a_la_bandeja(self):
+    def test_entra_y_llega_al_inicio(self):
+        # Desde el 14-12-2026 todos parten en Inicio: dice lo que toca hoy.
         resp = self.client.post("/panel/entrar/", {"username": "fda@maxservicesspa.cl",
                                                    "password": "clave-larga-felipe"})
-        self.assertRedirects(resp, "/panel/", fetch_redirect_response=False)
+        self.assertRedirects(resp, "/panel/inicio/", fetch_redirect_response=False)
 
     def test_bloquea_despues_de_muchos_intentos(self):
         for _ in range(8):

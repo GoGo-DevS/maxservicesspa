@@ -6,6 +6,7 @@ app_name = "cotizaciones"
 
 urlpatterns = [
     path("", views.bandeja, name="bandeja"),
+    path("inicio/", views.inicio, name="inicio"),
     path("<int:pk>/", views.detalle, name="detalle"),
     path("<int:pk>/accion/", views.accion, name="accion"),
     path("adjunto/<int:pk>/<int:n>/", views.adjunto, name="adjunto"),

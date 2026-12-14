@@ -1,20 +1,24 @@
 {% extends "cotizaciones/base.html" %}
 {% block contenido %}
-<header class="b-cabecera">
+<section class="p-cabeza">
+  <span class="p-cabeza-icono" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M4 13l2.5-8h11L20 13v6H4z"/></svg>
+  </span>
   <div>
+    <p class="p-kick">Clientes que escriben</p>
     <h1>Cotizaciones</h1>
-    <p class="b-sub">
+    <p class="p-cabeza-sub">
       Todo lo que llega a contacto@: formularios de la web y correos{% if desde %}, desde el {{ desde|date:"l j \d\e F" }}{% endif %}.
       {% if sync_hace %}<span class="b-sync">Leído {{ sync_hace }}{% if sync.ultimo_error %} · <span class="b-error">falló el último intento</span>{% endif %}</span>{% endif %}
     </p>
   </div>
-  <form method="post" action="{% url 'cotizaciones:sincronizar' %}">{% csrf_token %}
+  <form class="p-cabeza-accion" method="post" action="{% url 'cotizaciones:sincronizar' %}">{% csrf_token %}
     <button class="p-btn p-btn-claro b-actualizar" type="submit"{% if not hay_credencial %} disabled title="Falta la clave del correo de contacto@"{% endif %}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       <span>Actualizar</span>
     </button>
   </form>
-</header>
+</section>
 
 {% if vencidas and not q %}
 <a class="b-alerta" href="?ver=por_responder">
@@ -69,6 +73,7 @@
           {% endif %}
         </span>
       </span>
+      <span class="b-abrir" aria-hidden="true">Abrir<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
     </a>
   </li>
   {% endfor %}

@@ -14,6 +14,26 @@ from .models import DIAS_AVISO_DOCUMENTO, DocumentoTrabajador, EstadoPago, Libro
 from .permisos import obras_requerido
 
 ORDEN_NIVEL = {"rojo": 0, "ambar": 1, "verde": 2, "ok": 3}
+
+# Lo que casi siempre pasa después, como un solo botón por fila. Un cambio
+# distinto (volver atrás, marcar trabado) queda en "Otro cambio".
+E, L = EstadoPago.Estado, LibroAsistencia.Estado
+SIGUIENTE_EP = {
+    E.FALTA_HHRR: (E.POR_ENVIAR, "Llegó la hoja de ruta"),
+    E.POR_ENVIAR: (E.ENVIADO, "Ya lo envié"),
+    E.ENVIADO: (E.PAGADO, "Ya pagaron"),
+    E.TRABADO: (E.PAGADO, "Ya pagaron"),
+}
+SIGUIENTE_LIBRO = {
+    L.PENDIENTE: (L.ENVIADO, "Ya lo mandé"),
+    L.ENVIADO: (L.APROBADO, "Lo aprobaron"),
+    L.CORRECCION: (L.ENVIADO, "Ya lo corregí y mandé"),
+}
+
+
+def _paso(tabla, estado):
+    siguiente = tabla.get(estado)
+    return {"estado": siguiente[0], "texto": siguiente[1]} if siguiente else None
 MESES = ["", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
          "septiembre", "octubre", "noviembre", "diciembre"]
 
@@ -51,7 +71,7 @@ def _filas_ep(eps, hoy):
     filas = []
     for ep in eps:
         nivel, texto = ep.semaforo(hoy)
-        filas.append({"ep": ep, "nivel": nivel, "texto": texto})
+        filas.append({"ep": ep, "nivel": nivel, "texto": texto, "paso": _paso(SIGUIENTE_EP, ep.estado)})
     filas.sort(key=lambda f: (
         ORDEN_NIVEL[f["nivel"]],
         f["ep"].envio_hasta or f["ep"].pago_previsto or date.max,
@@ -74,6 +94,7 @@ def _filas_libro(obras, anio, mes):
             "estado": estado,
             "estado_txt": LibroAsistencia.Estado(estado).label,
             "listo": estado in LibroAsistencia.LISTOS,
+            "paso": _paso(SIGUIENTE_LIBRO, estado),
         })
     filas.sort(key=lambda f: (f["listo"], f["obra"].nombre))
     return filas
@@ -112,6 +133,9 @@ def tablero(request):
         "hoy": hoy,
         "filas_ep": filas_ep,
         "ep_rojos": sum(1 for f in filas_ep if f["nivel"] == "rojo"),
+        "ep_toca": sum(1 for f in filas_ep if f["nivel"] == "ambar"),
+        "ep_esperando": sum(1 for f in filas_ep if f["ep"].estado == EstadoPago.Estado.ENVIADO
+                            and f["nivel"] != "rojo"),
         "filas_libro": filas_libro,
         "libros_faltan": sum(1 for f in filas_libro if not f["listo"]),
         "anio": anio,
