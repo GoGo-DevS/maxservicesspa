@@ -49,7 +49,7 @@
         </span>
         <span class="b-meta">
           {% if f.texto != f.ep.get_estado_display %}<span class="b-etiqueta ep-{{ f.ep.estado }}">{{ f.ep.get_estado_display }}</span>{% endif %}
-          {% if f.ep.envio_desde or f.ep.envio_hasta %}<span>Envío {% if f.ep.envio_desde %}{{ f.ep.envio_desde|date:"d-m" }}{% endif %}{% if f.ep.envio_desde and f.ep.envio_hasta %} al {% endif %}{% if f.ep.envio_hasta %}{{ f.ep.envio_hasta|date:"d-m" }}{% endif %}</span>{% endif %}
+          {% if f.ep.envio_desde or f.ep.envio_hasta %}<span>Envío {% if f.ep.envio_desde %}{{ f.ep.envio_desde|date:"d-m" }}{% endif %}{% if f.ep.envio_hasta and f.ep.envio_hasta != f.ep.envio_desde %}{% if f.ep.envio_desde %} al {% endif %}{{ f.ep.envio_hasta|date:"d-m" }}{% endif %}</span>{% endif %}
           {% if f.ep.pago_previsto %}<span>Pago {{ f.ep.pago_previsto|date:"d-m" }}</span>{% endif %}
         </span>
         {% if f.ep.nota %}<span class="o-nota">{{ f.ep.nota }}</span>{% endif %}

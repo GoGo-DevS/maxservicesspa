@@ -245,6 +245,17 @@ class TableroTests(TestCase):
         self.assertEqual(r.context["ep_rojos"], 1)
         self.assertContains(r, "Itemizado del ajuste")
 
+    def test_envio_de_un_solo_dia_no_repite_la_fecha(self, _hoy):
+        # La Castellana EP 11 (14-12-2026): la constructora lo recibia solo ese dia.
+        EstadoPago.objects.create(obra=self.fontana, numero=11, envio_desde=date(2026, 12, 14),
+                                  envio_hasta=date(2026, 12, 14))
+        EstadoPago.objects.create(obra=self.sierra, numero=2, envio_desde=date(2026, 12, 21),
+                                  envio_hasta=date(2026, 12, 24))
+        r = self.get()
+        self.assertContains(r, "Envío 14-12<")
+        self.assertNotContains(r, "14-12 al 14-12")
+        self.assertContains(r, "Envío 21-12 al 24-12")
+
     def test_ep_abierto_de_obra_cerrada_igual_aparece(self, _hoy):
         # La obra puede cerrarse con plata por cobrar: eso no se esconde.
         EstadoPago.objects.create(obra=self.cerrada, numero=5, estado="enviado",
